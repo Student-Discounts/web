@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { MapPinOff } from 'lucide-react';
-import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './PlaceMap.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useNavigate } from 'react-router-dom';
-import { getPlace } from '@/api/catalog';
-import { ApiError } from '@/api/http';
-import type { SearchPlace } from '@/api/search';
+import { searchMapMarkers, type MapViewport, type SearchFilters } from '@/api/search';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { useRead } from '@/lib/requests';
+import { query, useRead } from '@/lib/requests';
 
 setWorkerUrl(workerUrl);
 
@@ -18,51 +17,57 @@ const customAttribution: string | undefined = import.meta.env.VITE_MAP_TILE_ATTR
 const customTiles = customUrl && customAttribution ? { url: customUrl, attribution: customAttribution } : null;
 const tileUrl = customTiles?.url ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-type MapPoint = { placeId: string; name: string; coordinates: [number, number] };
+function readViewport(map: MapLibreMap): MapViewport | null {
+  const bounds = map.getBounds();
+  const west = Math.max(bounds.getWest(), -180);
+  const east = Math.min(bounds.getEast(), 180);
+  const south = Math.max(bounds.getSouth(), -90);
+  const north = Math.min(bounds.getNorth(), 90);
 
-async function loadPoints(places: SearchPlace[], signal: AbortSignal) {
-  const points = new Array<MapPoint | undefined>(places.length);
-  let next = 0;
-  let failures = 0;
+  if (west >= east || south >= north || east - west > 60 || north - south > 30) return null;
 
-  async function worker() {
-    while (!signal.aborted && next < places.length) {
-      const index = next++;
-      const { placeId } = places[index];
-      try {
-        const place = await getPlace(placeId, signal);
-        points[index] = { placeId, name: place.name, coordinates: [place.location.lon, place.location.lat] };
-      } catch (error) {
-        if (signal.aborted) return;
-        if (!(error instanceof ApiError && error.status === 404)) failures++;
-      }
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(4, places.length) }, worker));
-  return { points: points.filter((point) => point !== undefined), failures };
+  return { west, south, east, north, zoom: Math.floor(map.getZoom()) };
 }
 
-export default function PlaceMap({ places, returnTo }: { places: SearchPlace[]; returnTo: string }) {
+export default function PlaceMap({ filters, returnTo, revision }: { filters: SearchFilters; returnTo: string; revision: number }) {
   const navigate = useNavigate();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
+  const placeMarkers = useRef(new Map<string, { marker: Marker; label: HTMLSpanElement }>());
+  const clusterMarkers = useRef(new Map<string, Marker>());
   const [unavailable, setUnavailable] = useState(false);
   const [mapError, setMapError] = useState(false);
-  const result = useRead((signal) => loadPoints(places, signal), places.map(({ placeId }) => placeId).join(','));
-  const points = result.data?.points;
+  const [viewport, setViewport] = useState<MapViewport | null>();
+  const result = useRead(
+    (signal) => viewport ? searchMapMarkers(filters, viewport, signal) : Promise.resolve(undefined),
+    viewport ? `${query({ ...filters, ...viewport })}|${revision}` : '',
+  );
+  const markers = result.data;
+  const openPlace = useEffectEvent((event: MouseEvent, href: string) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void navigate(href, { state: { returnTo } });
+  });
 
   useEffect(() => {
     if (!container.current) return;
     let instance: MapLibreMap | undefined;
     const onError = () => setMapError(true);
+    const updateViewport = () => {
+      if (!instance) return;
+      const labelWidth = 180 + Math.min(6, Math.max(0, instance.getZoom() - 12)) * 24;
+      container.current?.style.setProperty('--map-label-max-width', `${labelWidth}px`);
+      setViewport(readViewport(instance));
+    };
     try {
       instance = new MapLibreMap({
         container: container.current,
         center: [30.3083, 59.9571],
         zoom: 12,
+        maxZoom: 22,
+        renderWorldCopies: false,
         attributionControl: false,
-        scrollZoom: false,
+        scrollZoom: true,
         locale: {
           'Map.Title': 'Карта найденных мест',
           'NavigationControl.ZoomIn': 'Приблизить',
@@ -75,8 +80,11 @@ export default function PlaceMap({ places, returnTo }: { places: SearchPlace[]; 
         },
       });
       instance.on('error', onError);
+      instance.on('moveend', updateViewport);
+      instance.on('resize', updateViewport);
       instance.addControl(new NavigationControl({ showCompass: false }));
       map.current = instance;
+      updateViewport();
     } catch {
       instance?.off('error', onError);
       instance?.remove();
@@ -87,52 +95,86 @@ export default function PlaceMap({ places, returnTo }: { places: SearchPlace[]; 
     return () => {
       map.current = null;
       instance.off('error', onError);
+      instance.off('moveend', updateViewport);
+      instance.off('resize', updateViewport);
       instance.remove();
+      placeMarkers.current.clear();
+      clusterMarkers.current.clear();
     };
   }, []);
 
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !points?.length) return;
-    const bounds = new LngLatBounds();
-    const cleanups = points.map((point) => {
-      const href = `/places/${point.placeId}`;
-      const element = document.createElement('a');
-      element.href = href;
-      element.title = point.name;
-      element.className = 'grid size-9 place-items-center rounded-full border-2 border-white bg-primary text-primary-foreground shadow-md hover:z-10 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black focus-visible:ring-2 focus-visible:ring-white';
-      const name = document.createElement('span');
-      name.className = 'sr-only';
-      name.textContent = point.name;
-      const dot = document.createElement('span');
-      dot.className = 'size-2.5 rounded-full bg-current';
-      dot.setAttribute('aria-hidden', 'true');
-      element.append(name, dot);
-      function openPlace(event: MouseEvent) {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        void navigate(href, { state: { returnTo } });
+    if (!instance || (!markers && viewport !== null)) return;
+
+    // Keep the displayed markers while the next viewport is loading.
+    const places = viewport === null ? [] : markers!.places;
+    const clusters = viewport === null ? [] : markers!.clusters;
+    const visiblePlaces = new Set(places.map((point) => point.placeId));
+    for (const point of places) {
+      let existing = placeMarkers.current.get(point.placeId);
+      if (!existing) {
+        const href = `/places/${point.placeId}`;
+        const element = document.createElement('a');
+        element.href = href;
+        element.className = 'map-place-marker';
+        const label = document.createElement('span');
+        label.className = 'map-place-marker__label';
+        element.append(label);
+        element.addEventListener('click', (event) => openPlace(event, href));
+        const marker = new Marker({ element, anchor: 'bottom' })
+          .setLngLat([point.longitude, point.latitude])
+          .addTo(instance);
+        existing = { marker, label };
+        placeMarkers.current.set(point.placeId, existing);
       }
-      element.addEventListener('click', openPlace);
-      const marker = new Marker({ element }).setLngLat(point.coordinates).addTo(instance);
-      bounds.extend(point.coordinates);
-      return () => {
-        element.removeEventListener('click', openPlace);
+      existing.label.textContent = point.name;
+      existing.marker.getElement().title = point.name;
+      existing.marker.setLngLat([point.longitude, point.latitude]);
+    }
+
+    const visibleClusters = new Set<string>();
+    for (const cluster of clusters) {
+      const key = `${cluster.longitude}:${cluster.latitude}:${cluster.count}`;
+      visibleClusters.add(key);
+      if (clusterMarkers.current.has(key)) continue;
+      const coordinates: [number, number] = [cluster.longitude, cluster.latitude];
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.textContent = String(cluster.count);
+      element.setAttribute('aria-label', `Мест в группе: ${cluster.count}. Приблизить карту`);
+      element.className = 'map-cluster-marker';
+      element.dataset.size = cluster.count >= 100 ? 'large' : cluster.count >= 10 ? 'medium' : 'small';
+      element.addEventListener('click', () => {
+        instance.easeTo({ center: coordinates, zoom: Math.min(instance.getZoom() + 2, instance.getMaxZoom()) });
+      });
+      const marker = new Marker({ element }).setLngLat(coordinates).addTo(instance);
+      clusterMarkers.current.set(key, marker);
+    }
+
+    for (const [id, entry] of placeMarkers.current) {
+      if (!visiblePlaces.has(id)) {
+        entry.marker.remove();
+        placeMarkers.current.delete(id);
+      }
+    }
+    for (const [key, marker] of clusterMarkers.current) {
+      if (!visibleClusters.has(key)) {
         marker.remove();
-      };
-    });
+        clusterMarkers.current.delete(key);
+      }
+    }
+  }, [markers, viewport]);
 
-    if (points.length === 1) instance.jumpTo({ center: points[0].coordinates, zoom: 15 });
-    else instance.fitBounds(bounds, { padding: 48, maxZoom: 15, animate: false });
-
-    return () => { for (const cleanup of cleanups) cleanup(); };
-  }, [points, navigate, returnTo]);
-
-  const partial = result.error != null || (result.data?.failures ?? 0) > 0;
   return (
-    <div className="min-w-0 space-y-3 lg:sticky lg:top-4">
-      <figure aria-label="Карта результатов текущей страницы" className="relative overflow-hidden rounded-xl border bg-muted">
-        <div ref={container} className={unavailable ? 'hidden' : 'h-80 w-full sm:h-96 lg:h-[min(65vh,34rem)]'} />
+    <div className="min-w-0 space-y-3">
+      <figure aria-label="Карта найденных мест" className="relative overflow-hidden rounded-xl border bg-muted">
+        <div ref={container} className={unavailable ? 'hidden' : 'h-[65dvh] min-h-80 w-full sm:h-[70dvh]'} />
+        {!unavailable && viewport && result.loading && (
+          <p className="pointer-events-none absolute top-3 left-3 z-20 rounded-full bg-background/90 px-3 py-1 text-xs text-foreground shadow-sm" role="status">
+            Обновляем места…
+          </p>
+        )}
         {unavailable && (
           <div className="grid min-h-36 place-content-center justify-items-center gap-2 px-4 pt-3 pb-10 text-center text-sm text-muted-foreground" role="alert">
             <MapPinOff className="size-6" aria-hidden="true" />
@@ -152,17 +194,19 @@ export default function PlaceMap({ places, returnTo }: { places: SearchPlace[]; 
       {!unavailable && mapError && (
         <Alert role="alert"><AlertDescription>Не удалось загрузить фрагменты карты. Вы можете открыть места из списка.</AlertDescription></Alert>
       )}
-      {!unavailable && result.loading && <p className="text-sm text-muted-foreground" role="status">Загружаем точки текущей страницы…</p>}
-      {!unavailable && partial && (
+      {!unavailable && viewport === null && (
+        <p className="text-sm text-muted-foreground" role="status">Приблизьте карту, чтобы увидеть места в этой области.</p>
+      )}
+      {!unavailable && result.error != null && (
         <Alert role="alert">
           <AlertDescription>
-            <p>Не удалось загрузить все точки. Карточки мест по-прежнему доступны из списка.</p>
+            <p>Не удалось загрузить места на карте.</p>
             <Button type="button" variant="outline" size="sm" onClick={result.reload}>Повторить загрузку точек</Button>
           </AlertDescription>
         </Alert>
       )}
-      {!unavailable && !partial && points?.length === 0 && (
-        <p className="text-sm text-muted-foreground" role="status">Для этой страницы нет доступных точек на карте.</p>
+      {!unavailable && markers && markers.places.length === 0 && markers.clusters.length === 0 && (
+        <p className="text-sm text-muted-foreground" role="status">В видимой области нет подходящих мест.</p>
       )}
     </div>
   );
