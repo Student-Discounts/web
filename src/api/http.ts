@@ -6,6 +6,8 @@
  * и повторяет запрос.
  */
 
+import { finishApiSpan, startApiSpan } from '../observability';
+
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '');
 
 const REFRESH_TOKEN_KEY = 'sd.refreshToken';
@@ -114,6 +116,8 @@ async function send<T>(method: Method, path: string, body: unknown, withAuth: bo
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (withAuth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
+  const span = startApiSpan(method);
+
   let response: Response;
   try {
     response = await fetch(API_BASE_URL + path, {
@@ -122,8 +126,10 @@ async function send<T>(method: Method, path: string, body: unknown, withAuth: bo
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    finishApiSpan(span);
     throw new ApiError(0, { message: `Шлюз ${API_BASE_URL} недоступен` }, null);
   }
+  finishApiSpan(span, response);
 
   if (response.ok) {
     if (response.status === 204) return undefined as T;
