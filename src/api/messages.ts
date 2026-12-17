@@ -45,6 +45,7 @@ export const ACTION_NAMES: Record<IdentityAction, string> = {
   ROLE_REVOKED: 'Снята роль',
   ACCOUNT_BLOCKED: 'Аккаунт заблокирован',
   ACCOUNT_UNBLOCKED: 'Аккаунт разблокирован',
+  MEMBERSHIP_DECIDED: 'Решение по представительству',
   SESSIONS_REVOKED: 'Сессии завершены',
 };
 
