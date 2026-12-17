@@ -31,6 +31,7 @@ export type IdentityAction =
   | 'ROLE_REVOKED'
   | 'ACCOUNT_BLOCKED'
   | 'ACCOUNT_UNBLOCKED'
+  | 'MEMBERSHIP_DECIDED'
   | 'SESSIONS_REVOKED';
 
 export interface IdentityEvent {
