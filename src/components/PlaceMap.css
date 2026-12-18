@@ -1,0 +1,83 @@
+.map-place-marker {
+  --marker-surface: #eadfff;
+  display: block;
+  padding-bottom: 9px;
+  color: #291744;
+  text-decoration: none;
+  filter: drop-shadow(0 3px 5px rgb(34 24 52 / 22%));
+  cursor: pointer;
+}
+
+.map-place-marker::before {
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  content: '';
+  border-radius: 0 0 3px 0;
+  background: var(--marker-surface);
+  transform: rotate(45deg);
+}
+
+.map-place-marker__label {
+  display: block;
+  width: max-content;
+  max-width: var(--map-label-max-width, 180px);
+  overflow: hidden;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--marker-surface);
+  font: 650 15px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-place-marker:hover,
+.map-place-marker:focus-visible {
+  z-index: 10;
+  --marker-surface: #d3baff;
+}
+
+.map-place-marker:focus-visible {
+  outline: none;
+}
+
+.map-place-marker:focus-visible .map-place-marker__label {
+  outline: 3px solid #7650bb;
+  outline-offset: 3px;
+}
+
+.map-cluster-marker {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 4px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #6b3ab8;
+  color: #fff;
+  box-shadow: 0 0 0 2px #b19ad9, 0 3px 8px rgb(34 24 52 / 24%);
+  font: 700 14px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.map-cluster-marker[data-size='medium'] {
+  width: 46px;
+  height: 46px;
+}
+
+.map-cluster-marker[data-size='large'] {
+  width: 54px;
+  height: 54px;
+}
+
+.map-cluster-marker:hover,
+.map-cluster-marker:focus-visible {
+  z-index: 10;
+  background: #50228f;
+  outline: 3px solid #35204f;
+  outline-offset: 3px;
+}
