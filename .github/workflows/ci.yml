@@ -19,4 +19,5 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm test -- src/api/http.test.ts src/observability.test.ts
       - run: npm run build
