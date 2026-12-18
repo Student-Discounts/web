@@ -1,3 +1,4 @@
+import { getYandexMapsUrl } from '@/lib/maps/links';
 import { ArrowLeft, ExternalLink, MapPin, Pencil, Plus } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { formatDiscount, formatValidity, getPlace, type CatalogOffer } from '@/api/catalog';
@@ -165,8 +166,8 @@ export function PlacePage() {
             </dl>
             <div className="flex flex-wrap gap-2 pt-2">
               <Button asChild variant="outline">
-                <a href={`https://www.openstreetmap.org/?mlat=${place.location.lat}&mlon=${place.location.lon}#map=17/${place.location.lat}/${place.location.lon}`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink aria-hidden="true" /> Открыть в OpenStreetMap
+                <a href={getYandexMapsUrl(place.location)} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink aria-hidden="true" /> Открыть в Яндекс Картах
                 </a>
               </Button>
               {canSuggest && (
