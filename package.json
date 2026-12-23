@@ -12,6 +12,10 @@
     "typecheck:e2e": "tsc -p e2e/tsconfig.json"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.223.2",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/sdk-trace-web": "2.12.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.82.0",
@@ -30,6 +34,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "@yandex/ymaps3-types": "^1.0.22716660",
     "codeceptjs": "^4.2.12",
+    "happy-dom": "21.0.4",
     "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",

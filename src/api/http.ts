@@ -6,6 +6,8 @@
  * и повторяет запрос.
  */
 
+import { finishApiSpan, startApiSpan } from '../observability';
+
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '');
 
 const REFRESH_TOKEN_KEY = 'sd.refreshToken';
@@ -114,7 +116,9 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-function prepare(method: Method, body: unknown, options?: RequestOptions): RequestInit {
+type ApiRequest = RequestInit & { method: Method };
+
+function prepare(method: Method, body: unknown, options?: RequestOptions): ApiRequest {
   const headers = new Headers(options?.headers);
   if (!headers.has('Accept')) headers.set('Accept', 'application/json, application/problem+json');
   const multipart = body instanceof FormData;
@@ -124,20 +128,26 @@ function prepare(method: Method, body: unknown, options?: RequestOptions): Reque
   return { method, headers, signal: options?.signal, body: multipart || body === undefined ? body : JSON.stringify(body) };
 }
 
-async function send(path: string, request: RequestInit, jwt: string | null): Promise<Response> {
+async function send(path: string, request: ApiRequest, jwt: string | null): Promise<Response> {
   const headers = new Headers(request.headers);
   headers.delete('Authorization');
   if (jwt) headers.set('Authorization', `Bearer ${jwt}`);
 
-  let response: Response;
   request.signal?.throwIfAborted();
+  const span = startApiSpan(request.method);
+  let response: Response;
   try {
     response = await fetch(API_BASE_URL + path, { ...request, headers });
   } catch (error) {
-    request.signal?.throwIfAborted();
-    if (error instanceof Error && error.name === 'AbortError') throw error;
+    if (request.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
+      span?.end();
+      request.signal?.throwIfAborted();
+      throw error;
+    }
+    finishApiSpan(span);
     throw new ApiError(0, {}, null);
   }
+  finishApiSpan(span, response);
   if (response.ok) return response;
 
   let problem: Problem = {};
