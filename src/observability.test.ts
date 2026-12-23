@@ -38,8 +38,12 @@ describe('browser telemetry config', () => {
 });
 
 it('exports only declared route templates and throttled error kinds under Strict Mode', async () => {
-  const fetchConfig = vi.fn(async () => Response.json({ sampleRate: 1 }));
-  vi.stubGlobal('fetch', fetchConfig);
+  const fetchConfig = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ sampleRate: 1 }));
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    if (url === '/__telemetry/config') return fetchConfig(url, init);
+    if (url.includes('/api/v1/search/places?')) return Promise.resolve(Response.json([]));
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const { App } = await import('./App');
   const { initializeObservability, recordNavigation } = await import('./observability');
@@ -66,9 +70,13 @@ it('exports only declared route templates and throttled error kinds under Strict
     });
     expect(container.querySelector('h1')?.textContent).toBe('Страница не найдена');
 
-    const routes = [{ path: '/offers/:id' }, { path: '/offers/new' }, { path: '*' }];
+    await act(async () => {
+      window.history.pushState(null, '', `/places/${privateValue}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    const routes = [{ path: '/offers/:id' }, { path: '/offers/new' }];
     recordNavigation(routes, '/offers/new');
-    recordNavigation(routes, `/offers/${privateValue}`);
 
     const rejection = Object.assign(new Event('unhandledrejection'), { reason: new Error(privateValue) });
     window.dispatchEvent(new ErrorEvent('error', { message: privateValue, error: new Error(privateValue) }));
@@ -81,11 +89,11 @@ it('exports only declared route templates and throttled error kinds under Strict
     const captured = await collectTelemetry();
     expect(new Set(captured.map(({ url }) => url))).toEqual(new Set([`${location.origin}/__telemetry/v1/traces`]));
     const spans = captured.flatMap(({ spans }) => spans);
-    expect(spans.map(({ name, attributes }) => ({ name, attributes }))).toEqual([
+    expect(spans.filter(({ name }) => name !== 'web.api').map(({ name, attributes }) => ({ name, attributes }))).toEqual([
       { name: 'web.navigation', attributes: { 'http.route': '/search' } },
       { name: 'web.navigation', attributes: { 'http.route': 'unmatched' } },
+      { name: 'web.navigation', attributes: { 'http.route': '/places/:placeId' } },
       { name: 'web.navigation', attributes: { 'http.route': '/offers/new' } },
-      { name: 'web.navigation', attributes: { 'http.route': '/offers/:id' } },
       { name: 'web.error', attributes: { kind: 'error' } },
       { name: 'web.error', attributes: { kind: 'unhandledrejection' } },
     ]);

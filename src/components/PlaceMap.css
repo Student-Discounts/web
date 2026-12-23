@@ -1,0 +1,136 @@
+.map-canvas {
+  isolation: isolate;
+  /* The SDK's white controls inherit the surrounding text color. */
+  color-scheme: light;
+  color: #1a1a1a;
+}
+
+.map-zoom button {
+  width: 44px;
+  height: 44px;
+  color: #291744;
+  background-color: #fff;
+  border-color: #d6cfe0;
+  box-shadow: 0 2px 6px rgb(34 24 52 / 22%);
+  cursor: pointer;
+}
+
+.map-zoom button:hover,
+.map-zoom button:focus-visible {
+  background-color: #eadfff;
+  color: #50228f;
+  border-color: #7650bb;
+}
+
+.map-place-marker {
+  --marker-surface: #eadfff;
+  --marker-border: #b19ad9;
+  display: block;
+  padding-bottom: 9px;
+  color: #291744;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.map-place-marker::before {
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  content: '';
+  border-right: 1px solid var(--marker-border);
+  border-bottom: 1px solid var(--marker-border);
+  border-radius: 0 0 3px 0;
+  background: var(--marker-surface);
+  transform: rotate(45deg);
+}
+
+.map-place-marker__label {
+  display: block;
+  width: max-content;
+  max-width: var(--map-label-max-width, 180px);
+  overflow: hidden;
+  padding: 9px 15px;
+  border: 1px solid var(--marker-border);
+  border-radius: 999px;
+  background: var(--marker-surface);
+  font: 650 15px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-place-marker:hover,
+.map-place-marker:focus-visible {
+  z-index: 10;
+  --marker-surface: #d3baff;
+  filter: drop-shadow(0 3px 5px rgb(34 24 52 / 22%));
+}
+
+.map-place-marker:focus-visible {
+  outline: none;
+}
+
+.map-place-marker:focus-visible .map-place-marker__label {
+  outline: 3px solid #7650bb;
+  outline-offset: 3px;
+}
+
+.map-cluster-marker {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 4px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #6b3ab8;
+  color: #fff;
+  outline: 2px solid #b19ad9;
+  font: 700 14px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.map-cluster-marker[data-size='medium'] {
+  width: 46px;
+  height: 46px;
+}
+
+.map-cluster-marker[data-size='large'] {
+  width: 54px;
+  height: 54px;
+}
+
+.map-cluster-marker:hover,
+.map-cluster-marker:focus-visible {
+  z-index: 10;
+  background: #50228f;
+  box-shadow: 0 3px 8px rgb(34 24 52 / 24%);
+  outline: 3px solid #35204f;
+  outline-offset: 3px;
+}
+
+/* YMapMarker places the element origin at its geographical coordinates. */
+.map-place-marker {
+  position: absolute;
+  transform: translate(-50%, -100%);
+}
+
+.map-cluster-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.map-selected-point {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  transform: translateY(-100%) rotate(-45deg);
+  transform-origin: 0 100%;
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: #6b3ab8;
+  box-shadow: 0 2px 8px rgb(34 24 52 / 35%);
+}

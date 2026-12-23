@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -42,7 +44,8 @@ function browserTelemetry(): Plugin {
 export default defineConfig(({ mode }) => {
   const enabled = loadEnv(mode, '.', 'VITE_').VITE_TELEMETRY_ENABLED === 'true';
   return {
-    plugins: enabled ? [react(), browserTelemetry()] : [react()],
+    plugins: [react(), tailwindcss(), enabled && browserTelemetry()],
+    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: {
       port: 5173,
       strictPort: true,
