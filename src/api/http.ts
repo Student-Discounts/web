@@ -72,6 +72,10 @@ export const tokens = {
   },
 };
 
+export function currentAccessToken(): string | null {
+  return accessToken;
+}
+
 function readRefreshToken(): string | null {
   try {
     return localStorage.getItem(REFRESH_TOKEN_KEY);

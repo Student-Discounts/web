@@ -1,5 +1,6 @@
 import { api, apiResponse } from '@/api/http';
 import { pageSize, query } from '@/lib/requests';
+import { trackedOnSuccess } from '@/antifraud/activity';
 
 export const submissionTypeLabels = {
   NEW_PLACE: 'Новое место',
@@ -217,7 +218,7 @@ export function getComparison(id: string, signal?: AbortSignal) {
 }
 
 export async function createSubmission(body: CreateDraft, key: string): Promise<SubmissionRecord> {
-  return submissionRecord(await apiResponse('POST', root, { ...body, payload: withoutTargetIds(body.payload) }, { headers: keyed(key) }));
+  return submissionRecord(await trackedOnSuccess('SUBMISSION_STARTED', apiResponse('POST', root, { ...body, payload: withoutTargetIds(body.payload) }, { headers: keyed(key) })));
 }
 
 export async function saveSubmission(id: string, patch: JsonObject, etag: string): Promise<SubmissionRecord> {
@@ -227,7 +228,7 @@ export async function saveSubmission(id: string, patch: JsonObject, etag: string
 }
 
 export function submitSubmission(id: string, etag: string, key: string) {
-  return api<SubmitReceipt>('POST', `${submission(id)}/submit`, undefined, { headers: { ...matched(etag), ...keyed(key) } });
+  return trackedOnSuccess('SUBMISSION_SENT', api<SubmitReceipt>('POST', `${submission(id)}/submit`, undefined, { headers: { ...matched(etag), ...keyed(key) } }));
 }
 
 export async function cancelSubmission(id: string, etag: string): Promise<void> {

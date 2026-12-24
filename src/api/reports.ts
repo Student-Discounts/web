@@ -1,5 +1,6 @@
 import { api } from '@/api/http';
 import { pageSize, query } from '@/lib/requests';
+import { trackedOnSuccess } from '@/antifraud/activity';
 
 export const reportCategoryNames = {
   OUTDATED: 'Информация устарела',
@@ -42,7 +43,7 @@ export const reportsApi = {
     return api<Report[]>('GET', ownPath + query({ limit: pageSize, before }), undefined, { signal });
   },
   create(body: { submissionId: string; category: ReportCategory; description: string }, key: string) {
-    return api<Report>('POST', ownPath, body, { headers: { 'Idempotency-Key': key } });
+    return trackedOnSuccess('REPORT_SENT', api<Report>('POST', ownPath, body, { headers: { 'Idempotency-Key': key } }));
   },
   queue(before: string | undefined, signal: AbortSignal) {
     return api<Report[]>('GET', queuePath + query({ limit: pageSize, before }), undefined, { signal });

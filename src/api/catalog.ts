@@ -1,4 +1,5 @@
 import { publicApi } from '@/api/http';
+import { trackedOnSuccess } from '@/antifraud/activity';
 
 export const discountTypeLabels = {
   PERCENT: 'Процентная скидка',
@@ -37,7 +38,7 @@ export interface CatalogPlace {
 }
 
 export function getPlace(placeId: string, signal?: AbortSignal): Promise<CatalogPlace> {
-  return publicApi('GET', `/api/v1/catalog/places/${encodeURIComponent(placeId)}`, undefined, { signal });
+  return trackedOnSuccess('PLACE_VIEW', publicApi<CatalogPlace>('GET', `/api/v1/catalog/places/${encodeURIComponent(placeId)}`, undefined, { signal }));
 }
 
 const numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });

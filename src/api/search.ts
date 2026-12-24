@@ -1,6 +1,7 @@
 import type { CatalogOffer, DiscountType } from '@/api/catalog';
 import { publicApi } from '@/api/http';
 import { pageSize, query } from '@/lib/requests';
+import { trackedOnSuccess } from '@/antifraud/activity';
 
 interface SearchOffer extends Pick<CatalogOffer, 'discountType' | 'discountValue' | 'lastVerifiedAt' | 'validFrom' | 'validUntil'> {
   offerId: string;
@@ -73,10 +74,10 @@ export function searchPlaces(filters: SearchFilters, offset: number, signal?: Ab
     limit: pageSize,
     offset,
   });
-  return publicApi('GET', `/api/v1/search/places${params}`, undefined, { signal });
+  return trackedOnSuccess('SEARCH', publicApi<SearchPlace[]>('GET', `/api/v1/search/places${params}`, undefined, { signal }));
 }
 
 export function searchMapMarkers(filters: SearchFilters, viewport: MapViewport, signal?: AbortSignal): Promise<MapMarkers> {
   const params = query({ ...filterParams(filters), ...viewport, markerLimit: 200 });
-  return publicApi('GET', `/api/v1/search/places/map${params}`, undefined, { signal });
+  return trackedOnSuccess('MAP_MOVE', publicApi<MapMarkers>('GET', `/api/v1/search/places/map${params}`, undefined, { signal }));
 }

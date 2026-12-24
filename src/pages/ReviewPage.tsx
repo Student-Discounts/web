@@ -5,6 +5,7 @@ import { createCorrection, getComparison, getSubmission, submissionTypeLabels, t
 import { useAuth } from '@/auth/AuthContext';
 import { HistoricalReviewSnapshot, ModerationHistory } from '@/components/moderation-history';
 import { ModerationCorrection, type CorrectionSource } from '@/components/moderation-correction';
+import { RiskAssessmentPanel } from '@/components/RiskAssessmentPanel';
 import { reviewActionLabels, reviewStatusLabel } from '@/components/moderation-labels';
 import { useReviewDetail } from '@/components/moderation-review-detail';
 import { SubmissionSnapshot } from '@/components/SubmissionSnapshot';
@@ -209,7 +210,7 @@ function ReviewWorkspace({ id }: { id: string }) {
           <div className="min-w-0"><dt className="text-muted-foreground">Проверяющий</dt><dd className="break-all">{detail.reviewerId ?? 'Не назначен'}</dd></div>
           <div><dt className="text-muted-foreground">Текущая версия</dt><dd>{detail.versionNo ?? '—'}</dd></div>
         </dl>
-        {detail.riskAssessmentAvailability === 'NOT_PROVIDED' && <p className="text-sm text-muted-foreground">Оценка риска недоступна</p>}
+        <RiskAssessmentPanel submissionId={id} versionId={detail.versionId} authorId={detail.authorId} />
 
         {selected !== undefined ? <HistoricalReviewSnapshot id={id} versionNo={selected} onClose={() => setSelected(undefined)} /> : (
           <>
