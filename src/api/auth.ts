@@ -1,4 +1,5 @@
 import { api, publicApi, type TokenPair } from './http';
+import { trackedOnSuccess } from '@/antifraud/activity';
 
 export type Role = 'STUDENT' | 'ORG_REPRESENTATIVE' | 'MODERATOR' | 'SENIOR_MODERATOR';
 
@@ -48,9 +49,9 @@ const user = (id: string) => `/api/v1/users/${encodeURIComponent(id)}`;
 
 export const authApi = {
   register: (email: string, password: string, displayName: string) =>
-    publicApi<User>('POST', '/api/v1/auth/register', { email, password, displayName }),
+    trackedOnSuccess('REGISTER', publicApi<User>('POST', '/api/v1/auth/register', { email, password, displayName })),
   login: (email: string, password: string) =>
-    publicApi<TokenPair>('POST', '/api/v1/auth/login', { email, password }),
+    trackedOnSuccess('LOGIN', publicApi<TokenPair>('POST', '/api/v1/auth/login', { email, password })),
   logout: () => api<void>('POST', '/api/v1/auth/logout'),
   me: () => api<User>('GET', '/api/v1/me'),
   sessions: (signal?: AbortSignal) => api<Session[]>('GET', '/api/v1/me/sessions', undefined, { signal }),

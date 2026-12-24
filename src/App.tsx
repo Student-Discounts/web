@@ -4,6 +4,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
 import { initializeObservability, recordNavigation } from './observability';
+import { installActivityFlush, trackActivity } from './antifraud/activity';
 import { AdminPage } from './pages/AdminPage';
 import { Card, CardContent } from './components/ui/card';
 import { HomePage } from './pages/HomePage';
@@ -60,6 +61,7 @@ function AppRoutes() {
   const { key, pathname } = useLocation();
 
   useEffect(() => {
+    trackActivity('PAGE_VIEW');
     let active = true;
     void initializeObservability().then(() => {
       if (active) recordNavigation(routes, pathname);
@@ -69,6 +71,8 @@ function AppRoutes() {
 
   return useRoutes(routes);
 }
+
+installActivityFlush();
 
 export function App() {
   return (
